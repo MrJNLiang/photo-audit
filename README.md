@@ -1,8 +1,19 @@
+# PhotoAudit — 100% Read-Only Photo, Live Photo & NAS Backup Verifier
+
+> **100% Read-Only & Offline-First (MIT License · Never modifies or deletes a single original file)**
+>
+> - **Live Zero-Upload Local Browser WebApp**: https://mrjnliang.github.io/photo-audit/
+> - **Full Bundle ZIP**: https://github.com/MrJNLiang/photo-audit/archive/refs/heads/main.zip
+
+Compare camera rolls, exports, and NAS backups (iCloud / Immich / Synology / fnOS / QNAP) to detect: missing backups, broken Apple Live Photo (`HEIC`+`MOV`) pairs, orphan RAW/JPEG files, `<15%` compressed preview copies, `>60s` / `±8h` timezone drifts, and exact SHA-256 duplicates with reclaimable bytes. Outputs interactive dark-mode HTML, Markdown, CSV, and JSON reports.
+
+---
+
 # PhotoAudit — 100% 只读相册 / NAS 备份防漏校验器（「1 核多端」MIT 开源）
 
 面向换机、导出 iCloud / Immich / 群晖 / 飞牛 fnOS / 威联通 NAS 备份的摄影师与个人用户。**100% 只读访问（绝不修改或删除任何照片）**，离线零上传，几秒内输出 **JSON + Markdown + 暗色交互式 HTML + 待补传 CSV** 完整审计报告。
 
-完整商业论证与合规审计见 [specs/photo-audit.md](../../specs/photo-audit.md)。
+完整商业论证与合规审计见 [specs/photo-audit.md](./specs/photo-audit.md)。
 
 ## 6 项专项防漏规则
 

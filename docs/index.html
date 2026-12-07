@@ -1,0 +1,1334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PhotoAudit · 100% 本地相册/NAS 备份防漏校验器</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1119;
+      --panel: #101a28;
+      --panel-2: #0c1420;
+      --border: #243548;
+      --text: #edf3fb;
+      --muted: #93a7be;
+      --cyan: #43e0ca;
+      --green: #34d399;
+      --amber: #ffc273;
+      --red: #f87171;
+      --blue: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 19px; letter-spacing: .01em; }
+    .subtitle { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .hdr-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      background: #122c38;
+      font-weight: 600;
+    }
+    .badge.green { border-color: var(--green); color: var(--green); background: #103227; }
+    main { max-width: 1240px; margin: 0 auto; padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+    .pane {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pane-title { font-size: 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .pane-count { font-size: 12px; color: var(--cyan); font-weight: 600; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, input[type="number"], input[type="search"], select {
+      font: inherit;
+      font-size: 13px;
+      color: var(--text);
+      background: #162436;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+    }
+    button { cursor: pointer; transition: border-color .15s, background .15s; }
+    button:hover { border-color: var(--cyan); }
+    button.primary { background: #14505d; border-color: var(--cyan); font-weight: 700; }
+    button.primary:hover { background: #186272; }
+    button.demo { background: #262344; border-color: #818cf8; color: #e0e7ff; }
+    button.active { background: #163848; border-color: var(--cyan); color: var(--cyan); font-weight: 700; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .file-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      background: #162436;
+      border: 1px dashed var(--cyan);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    .file-btn input { display: none; }
+    textarea {
+      width: 100%;
+      min-height: 92px;
+      background: #080f18;
+      color: #d6e6f7;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+    .status-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .status-pill { padding: 4px 12px; border-radius: 99px; font-weight: 800; font-size: 13px; }
+    .st-pass { background: #10382c; color: var(--green); border: 1px solid var(--green); }
+    .st-warn { background: #3b2c13; color: var(--amber); border: 1px solid var(--amber); }
+    .st-fail { background: #3c161b; color: var(--red); border: 1px solid var(--red); }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kpi span { display: block; font-size: 11px; color: var(--muted); }
+    .kpi strong { display: block; font-size: 20px; margin-top: 2px; color: var(--cyan); }
+    .kpi.danger strong { color: var(--red); }
+    .kpi.warn strong { color: var(--amber); }
+    .kpi.ok strong { color: var(--green); }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tbl-wrap { overflow-x: auto; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { position: sticky; top: 0; background: #0e1928; color: var(--muted); font-weight: 600; }
+    td code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; word-break: break-all; color: #dbeafe; }
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; background: #182b3e; color: var(--cyan); }
+    .pill.red { background: #3b1920; color: var(--red); }
+    .pill.amber { background: #3b2d16; color: var(--amber); }
+    .empty-msg { padding: 20px; text-align: center; color: var(--muted); font-size: 13px; }
+    .cta {
+      background: linear-gradient(135deg, #102436 0%, #172038 100%);
+      border: 1px solid #2b4764;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .cta h3 { margin: 0 0 4px; font-size: 15px; color: var(--cyan); }
+    .cta p { margin: 0; font-size: 12.5px; color: var(--muted); }
+    .cta-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cta-pill {
+      display: inline-block;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #0d1828;
+      color: var(--text);
+    }
+    .cta-pill strong { color: var(--amber); }
+    .hint { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="t-title">PhotoAudit · 相册 / NAS 备份防漏只读校验器</h1>
+      <div class="subtitle" id="t-sub">100% 浏览器纯本地只读校验，零文件上传 · 专查漏片、孤立 Live Photo、孤立 RAW/JPG、缩略图顶替、±8h 时区漂移与精确重复</div>
+    </div>
+    <div class="hdr-right">
+      <span class="badge green" id="t-ro-badge">100% 本地只读 · 零上传</span>
+      <span class="badge">MIT Core</span>
+      <button id="btn-lang" type="button">EN / 中文</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <button id="btn-demo" class="demo" type="button">载入真实迁移示例 (Demo)</button>
+          <button id="btn-run" class="primary" type="button">开始只读校验</button>
+          <button id="btn-clear" type="button">清空</button>
+        </div>
+        <div class="row">
+          <label class="hint"><span id="t-ratio-lbl">缩略图告警阈值 (%)</span>
+            <input id="opt-ratio" type="number" value="15" min="1" max="90" style="width:68px">
+          </label>
+          <label class="hint"><span id="t-tol-lbl">时间偏移容差 (秒)</span>
+            <input id="opt-tol" type="number" value="60" min="1" max="86400" style="width:76px">
+          </label>
+          <label class="hint">
+            <input id="opt-hash" type="checkbox" checked>
+            <span id="t-hash-lbl">本地快速 SHA-256 查重</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="pane">
+          <div class="pane-title">
+            <span id="t-src-title">1. 源相册目录 / 清单 (Source)</span>
+            <span class="pane-count" id="src-count">0 files</span>
+          </div>
+          <div class="row">
+            <label class="file-btn">
+              <span id="t-pick-src-dir">选择本地源文件夹</span>
+              <input id="src-dir" type="file" webkitdirectory multiple>
+            </label>
+            <label class="file-btn">
+              <span id="t-pick-src-mf">导入 CSV/JSON 清单</span>
+              <input id="src-mf" type="file" accept=".csv,.tsv,.json,.txt">
+            </label>
+          </div>
+          <textarea id="src-paste" placeholder="或粘贴源清单 CSV (relative_path,size,mtime,hash_sha256) 或 JSON 数组…"></textarea>
+        </div>
+
+        <div class="pane">
+          <div class="pane-title">
+            <span id="t-bak-title">2. 备份 / NAS 目录 / 清单 (Backup)</span>
+            <span class="pane-count" id="bak-count">0 files</span>
+          </div>
+          <div class="row">
+            <label class="file-btn">
+              <span id="t-pick-bak-dir">选择本地备份/NAS文件夹</span>
+              <input id="bak-dir" type="file" webkitdirectory multiple>
+            </label>
+            <label class="file-btn">
+              <span id="t-pick-bak-mf">导入 CSV/JSON 清单</span>
+              <input id="bak-mf" type="file" accept=".csv,.tsv,.json,.txt">
+            </label>
+          </div>
+          <textarea id="bak-paste" placeholder="或粘贴备份清单 CSV (relative_path,size,mtime,hash_sha256) 或 JSON 数组…"></textarea>
+        </div>
+      </div>
+      <div class="hint" id="progress-msg">提示：浏览器选择文件夹仅在内存中读取文件元信息与头尾摘要，绝不会向任何服务器上传照片，也绝不修改原文件。</div>
+    </section>
+
+    <section class="card">
+      <div class="status-banner">
+        <div class="row">
+          <span class="status-pill st-pass" id="st-badge">READY</span>
+          <strong id="st-score">健康分: —</strong>
+          <span class="hint" id="st-overview">请选择目录、导入清单，或点击「载入真实迁移示例」立即体验 6 项校验规则。</span>
+        </div>
+        <div class="row">
+          <button id="btn-dl-csv" type="button" disabled>下载待补传 CSV</button>
+          <button id="btn-dl-md" type="button" disabled>下载 Markdown 报告</button>
+          <button id="btn-dl-json" type="button" disabled>下载 JSON</button>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi" id="kpi-missing"><span id="kl-missing">缺失原片</span><strong id="kv-missing">0</strong><span id="ks-missing">0 B</span></div>
+        <div class="kpi" id="kpi-live"><span id="kl-live">孤立 Live Photo</span><strong id="kv-live">0</strong><span id="ks-live">HEIC/JPG ↔ MOV</span></div>
+        <div class="kpi" id="kpi-raw"><span id="kl-raw">孤立 RAW / JPG</span><strong id="kv-raw">0</strong><span id="ks-raw">CR2/CR3/ARW/DNG/NEF/RAF</span></div>
+        <div class="kpi" id="kpi-preview"><span id="kl-preview">缩略图顶替原片</span><strong id="kv-preview">0</strong><span id="ks-preview">&lt; 15% 源图</span></div>
+        <div class="kpi" id="kpi-drift"><span id="kl-drift">时间 / 时区偏移</span><strong id="kv-drift">0</strong><span id="ks-drift">时区漂移: 0</span></div>
+        <div class="kpi" id="kpi-dup"><span id="kl-dup">精确重复可释放</span><strong id="kv-dup">0 B</strong><span id="ks-dup">0 组重复</span></div>
+      </div>
+
+      <div class="row" style="justify-content:space-between">
+        <div class="tabs" id="rule-tabs">
+          <button type="button" class="active" data-tab="missing_in_backup" id="tab-missing">1. 缺失原片 (0)</button>
+          <button type="button" data-tab="broken_live_photo_pairs" id="tab-live">2. 孤立 Live Photo (0)</button>
+          <button type="button" data-tab="orphan_raw_jpeg_pairs" id="tab-raw">3. 孤立 RAW/JPG (0)</button>
+          <button type="button" data-tab="preview_size_anomaly" id="tab-preview">4. 缩略图告警 (0)</button>
+          <button type="button" data-tab="timestamp_drift" id="tab-drift">5. 时间/时区偏移 (0)</button>
+          <button type="button" data-tab="exact_duplicates" id="tab-dup">6. 精确重复组 (0)</button>
+        </div>
+        <input id="search-box" type="search" placeholder="过滤文件名 / 原因 / +8h…" style="min-width:210px">
+      </div>
+
+      <div class="tbl-wrap" id="table-container">
+        <div class="empty-msg" id="t-empty-init">尚未运行校验。点击上方「载入真实迁移示例」可立即查看 6 项异常演示。</div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div>
+        <h3 id="t-cta-title">需要 1TB+ 大相册 NAS 高速命令行校验、Pillow EXIF 拍摄时间深度比对与离线交互式 HTML 审计单？</h3>
+        <p id="t-cta-desc">使用同源 MIT 开源核心 PhotoAudit 离线包与桌面 Skill，秒扫数十万张照片、生成完整四件套报告（JSON + Markdown + HTML + CSV）。</p>
+      </div>
+      <div class="cta-tags">
+        <span class="cta-pill">Gumroad: <strong>$0+ / $2 Early Bird</strong></span>
+        <span class="cta-pill">爱发电 Afdian: <strong>¥3 离线全套</strong></span>
+        <span class="cta-pill">WorkBuddy Skill: <strong>¥0 免费 / ¥3.9 Pro</strong></span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const PHOTO_EXTS = new Set([".jpg",".jpeg",".heic",".heif",".png",".webp",".tif",".tiff",".bmp",".gif",".avif"]);
+    const LIVE_STILL_EXTS = new Set([".heic",".heif",".jpg",".jpeg"]);
+    const LIVE_VIDEO_EXTS = new Set([".mov"]);
+    const RAW_EXTS = new Set([".cr2",".cr3",".arw",".dng",".nef",".raf",".orf",".rw2",".pef",".srw"]);
+    const JPEG_EXTS = new Set([".jpg",".jpeg"]);
+    const VIDEO_EXTS = new Set([".mov",".mp4",".m4v",".avi",".mkv",".mts",".3gp"]);
+    const IGNORED_NAMES = new Set([".ds_store","thumbs.db","desktop.ini"]);
+    const FAST_CHUNK = 65536;
+
+    const I18N = {
+      zh: {
+        title: "PhotoAudit · 相册 / NAS 备份防漏只读校验器",
+        sub: "100% 浏览器纯本地只读校验，零文件上传 · 专查漏片、孤立 Live Photo、孤立 RAW/JPG、缩略图顶替、±8h 时区漂移与精确重复",
+        roBadge: "100% 本地只读 · 零上传",
+        demo: "载入真实迁移示例 (Demo)",
+        run: "开始只读校验",
+        clear: "清空",
+        ratioLbl: "缩略图告警阈值 (%)",
+        tolLbl: "时间偏移容差 (秒)",
+        hashLbl: "本地快速 SHA-256 查重",
+        srcTitle: "1. 源相册目录 / 清单 (Source)",
+        bakTitle: "2. 备份 / NAS 目录 / 清单 (Backup)",
+        pickSrcDir: "选择本地源文件夹",
+        pickBakDir: "选择本地备份/NAS文件夹",
+        pickMf: "导入 CSV/JSON 清单",
+        dlCsv: "下载待补传 CSV",
+        dlMd: "下载 Markdown 报告",
+        dlJson: "下载 JSON",
+        kMissing: "缺失原片",
+        kLive: "孤立 Live Photo",
+        kRaw: "孤立 RAW / JPG",
+        kPreview: "缩略图顶替原片",
+        kDrift: "时间 / 时区偏移",
+        kDup: "精确重复可释放",
+        tabMissing: "1. 缺失原片",
+        tabLive: "2. 孤立 Live Photo",
+        tabRaw: "3. 孤立 RAW/JPG",
+        tabPreview: "4. 缩略图告警",
+        tabDrift: "5. 时间/时区偏移",
+        tabDup: "6. 精确重复组",
+        ctaTitle: "需要 1TB+ 大相册 NAS 高速命令行校验、Pillow EXIF 拍摄时间深度比对与离线交互式 HTML 审计单？",
+        ctaDesc: "使用同源 MIT 开源核心 PhotoAudit 离线包与桌面 Skill，秒扫数十万张照片、生成完整四件套报告（JSON + Markdown + HTML + CSV）。",
+        emptyInit: "尚未运行校验。点击上方「载入真实迁移示例」可立即查看 6 项异常演示。",
+        emptyClean: "该项未检出异常。",
+        scoreLbl: "健康分",
+        tzSub: "时区漂移",
+        dupSub: "组重复",
+      },
+      en: {
+        title: "PhotoAudit · 100% Local Photo & NAS Backup Verifier",
+        sub: "100% Read-Only in-browser audit with ZERO file uploads · Detects missing files, broken Live Photos, orphan RAW/JPG, thumbnail replacements, +-8h timezone drift & exact duplicates",
+        roBadge: "100% Local Read-Only · Zero Upload",
+        demo: "Load Realistic Demo",
+        run: "Run Read-Only Audit",
+        clear: "Clear",
+        ratioLbl: "Preview Threshold (%)",
+        tolLbl: "Time Tolerance (s)",
+        hashLbl: "Local Fast SHA-256 Dedup",
+        srcTitle: "1. Source Folder / Manifest",
+        bakTitle: "2. Backup / NAS Folder / Manifest",
+        pickSrcDir: "Pick Source Folder",
+        pickBakDir: "Pick Backup/NAS Folder",
+        pickMf: "Import CSV/JSON Manifest",
+        dlCsv: "Download Missing CSV",
+        dlMd: "Download Markdown Report",
+        dlJson: "Download JSON",
+        kMissing: "Missing in Backup",
+        kLive: "Broken Live Photos",
+        kRaw: "Orphan RAW / JPG",
+        kPreview: "Preview Anomalies",
+        kDrift: "Timestamp / TZ Drift",
+        kDup: "Reclaimable Duplicates",
+        tabMissing: "1. Missing",
+        tabLive: "2. Live Photos",
+        tabRaw: "3. RAW/JPEG",
+        tabPreview: "4. Preview Size",
+        tabDrift: "5. Time Drift",
+        tabDup: "6. Duplicates",
+        ctaTitle: "Need 1TB+ NAS CLI verification, Pillow EXIF DateTimeOriginal auditing & offline interactive HTML reports?",
+        ctaDesc: "Get the MIT-licensed PhotoAudit CLI bundle & WorkBuddy Desktop Skill for ultra-fast local & NAS audits.",
+        emptyInit: "No audit run yet. Pick folders, import manifests, or click 'Load Realistic Demo'.",
+        emptyClean: "No issues detected in this category.",
+        scoreLbl: "Health Score",
+        tzSub: "TZ Drift",
+        dupSub: "groups",
+      }
+    };
+
+    const $ = (id) => document.getElementById(id);
+    let lang = "zh";
+    let srcRecords = [];
+    let bakRecords = [];
+    let srcLabel = "source";
+    let bakLabel = "backup";
+    let lastReport = null;
+    let activeTab = "missing_in_backup";
+
+    function fmtBytes(n) {
+      let v = Math.max(0, Number(n) || 0);
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      for (let i = 0; i < units.length; i++) {
+        if (v < 1024 || i === units.length - 1) {
+          return i === 0 ? `${Math.round(v)} B` : `${v.toFixed(2)} ${units[i]}`;
+        }
+        v /= 1024;
+      }
+      return `${v.toFixed(2)} TB`;
+    }
+
+    function fmtUtc(sec) {
+      if (!sec || sec <= 0) return "";
+      const d = new Date(sec * 1000);
+      if (Number.isNaN(d.getTime())) return "";
+      return d.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+    }
+
+    function fmtDuration(diffSec) {
+      const sign = diffSec >= 0 ? "+" : "-";
+      let rem = Math.round(Math.abs(diffSec));
+      const d = Math.floor(rem / 86400); rem %= 86400;
+      const h = Math.floor(rem / 3600); rem %= 3600;
+      const m = Math.floor(rem / 60); const s = rem % 60;
+      const parts = [];
+      if (d) parts.push(`${d}d`);
+      if (h || d) parts.push(`${h}h`);
+      if (m || h || d) parts.push(`${m}m`);
+      parts.push(`${s}s`);
+      return sign + parts.join(" ");
+    }
+
+    function normalizeRelPath(raw, stripTopDir) {
+      let p = String(raw || "").replace(/\\/g, "/").trim().replace(/^(\.\/)+/, "").replace(/^\/+/, "");
+      if (stripTopDir && p.includes("/")) {
+        p = p.slice(p.indexOf("/") + 1);
+      }
+      return p;
+    }
+
+    function makeRecord(relPath, size, mtimeSec, hashSha256, exifDatetime) {
+      const norm = normalizeRelPath(relPath, false);
+      const slash = norm.lastIndexOf("/");
+      const parent_dir = slash >= 0 ? norm.slice(0, slash) : "";
+      const name = slash >= 0 ? norm.slice(slash + 1) : norm;
+      let stem = name;
+      let ext = "";
+      const dot = name.lastIndexOf(".");
+      if (dot > 0) {
+        stem = name.slice(0, dot);
+        ext = name.slice(dot).toLowerCase();
+      }
+      let media_kind = "other";
+      if (RAW_EXTS.has(ext)) media_kind = "raw";
+      else if (PHOTO_EXTS.has(ext)) media_kind = "photo";
+      else if (VIDEO_EXTS.has(ext)) media_kind = "video";
+      return {
+        relative_path: norm,
+        name,
+        stem,
+        ext,
+        parent_dir,
+        size: Math.max(0, Number(size) || 0),
+        mtime: Number(mtimeSec) || 0,
+        hash_sha256: hashSha256 ? String(hashSha256).trim().toLowerCase() : null,
+        exif_datetime: exifDatetime || null,
+        media_kind
+      };
+    }
+
+    function parseEpoch(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      if (typeof val === "number") return val > 1e12 ? val / 1000 : val;
+      const s = String(val).trim();
+      const num = Number(s);
+      if (!Number.isNaN(num) && s !== "") return num > 1e12 ? num / 1000 : num;
+      const iso = s.replace(/^(\d{4}):(\d{2}):(\d{2})/, "$1-$2-$3").replace(" ", "T");
+      const ms = Date.parse(iso.endsWith("Z") || /[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z");
+      return Number.isNaN(ms) ? 0 : ms / 1000;
+    }
+
+    function parseCsvLines(text) {
+      const rows = [];
+      let row = [], cell = "", q = false;
+      const sep = text.split("\n")[0].includes("\t") && !text.split("\n")[0].includes(",") ? "\t" : ",";
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) {
+          if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+          else if (ch === '"') q = false;
+          else cell += ch;
+        } else {
+          if (ch === '"') q = true;
+          else if (ch === sep) { row.push(cell); cell = ""; }
+          else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+          else if (ch !== "\r") cell += ch;
+        }
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      return rows.filter(r => r.some(c => c.trim() !== ""));
+    }
+
+    function parseManifestText(rawText) {
+      const text = String(rawText || "").replace(/^\uFEFF/, "").trim();
+      if (!text) return [];
+      if (text.startsWith("[") || text.startsWith("{")) {
+        const parsed = JSON.parse(text);
+        const arr = Array.isArray(parsed) ? parsed : (parsed.files || parsed.records || parsed.items || []);
+        return arr.map((o) => {
+          const m = {};
+          Object.keys(o || {}).forEach(k => { m[k.toLowerCase()] = o[k]; });
+          const path = m.relative_path || m.path || m.file || m.filename || m.name || "";
+          if (!path) return null;
+          return makeRecord(
+            path,
+            m.size ?? m.bytes ?? m.size_bytes ?? 0,
+            parseEpoch(m.mtime ?? m.modtime ?? m.modified ?? m.timestamp ?? 0),
+            m.hash_sha256 || m.sha256 || m.hash || m.md5 || null,
+            m.exif_datetime || m.datetimeoriginal || null
+          );
+        }).filter(Boolean);
+      }
+      const rows = parseCsvLines(text);
+      if (!rows.length) return [];
+      const first = rows[0].map(c => c.trim().toLowerCase());
+      const hasHeader = first.some(h => ["relative_path","path","file","filename","name","size"].includes(h));
+      const headers = hasHeader ? first : ["relative_path", "size", "mtime", "hash_sha256"];
+      const body = hasHeader ? rows.slice(1) : rows;
+      return body.map((r) => {
+        const m = {};
+        headers.forEach((h, idx) => { m[h] = (r[idx] ?? "").trim(); });
+        const path = m.relative_path || m.path || m.file || m.filename || m.name || "";
+        if (!path) return null;
+        return makeRecord(
+          path,
+          m.size ?? m.bytes ?? m.size_bytes ?? 0,
+          parseEpoch(m.mtime ?? m.modtime ?? m.modified ?? m.timestamp ?? 0),
+          m.hash_sha256 || m.sha256 || m.hash || m.md5 || null,
+          m.exif_datetime || m.datetimeoriginal || null
+        );
+      }).filter(Boolean);
+    }
+
+    async function fastBrowserHash(file) {
+      const size = file.size;
+      let bytes;
+      if (size <= FAST_CHUNK * 3) {
+        bytes = new Uint8Array(await file.arrayBuffer());
+      } else {
+        const tag = new TextEncoder().encode(`fast-v1:${size}:`);
+        const head = new Uint8Array(await file.slice(0, FAST_CHUNK).arrayBuffer());
+        const midOff = Math.max(0, Math.floor(size / 2) - Math.floor(FAST_CHUNK / 2));
+        const mid = new Uint8Array(await file.slice(midOff, midOff + FAST_CHUNK).arrayBuffer());
+        const tail = new Uint8Array(await file.slice(Math.max(0, size - FAST_CHUNK)).arrayBuffer());
+        bytes = new Uint8Array(tag.length + head.length + mid.length + tail.length);
+        bytes.set(tag, 0);
+        bytes.set(head, tag.length);
+        bytes.set(mid, tag.length + head.length);
+        bytes.set(tail, tag.length + head.length + mid.length);
+      }
+      if (window.crypto && window.crypto.subtle) {
+        const buf = await window.crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+      // Deterministic 64-bit FNV fallback if subtle crypto is unavailable on non-secure origins
+      let h1 = 0x811c9dc5n, h2 = 0x9e3779b9n;
+      for (let i = 0; i < bytes.length; i++) {
+        const b = BigInt(bytes[i]);
+        h1 = ((h1 ^ b) * 0x01000193n) & 0xffffffffffffffffn;
+        h2 = ((h2 ^ (b + 17n)) * 0x100000001b3n) & 0xffffffffffffffffn;
+      }
+      return h1.toString(16).padStart(16, "0") + h2.toString(16).padStart(16, "0");
+    }
+
+    async function readFolderFiles(fileList, computeHash) {
+      const arr = Array.from(fileList || []);
+      const out = [];
+      let rootName = "local_folder";
+      if (arr.length && arr[0].webkitRelativePath && arr[0].webkitRelativePath.includes("/")) {
+        rootName = arr[0].webkitRelativePath.split("/")[0];
+      }
+      for (let i = 0; i < arr.length; i++) {
+        const f = arr[i];
+        const lower = f.name.toLowerCase();
+        if (IGNORED_NAMES.has(lower) || f.name.startsWith(".") || f.name.startsWith("._")) continue;
+        const rel = normalizeRelPath(f.webkitRelativePath || f.name, Boolean(f.webkitRelativePath));
+        const digest = computeHash ? await fastBrowserHash(f) : null;
+        out.push(makeRecord(rel, f.size, f.lastModified / 1000, digest, null));
+      }
+      return { records: out, label: rootName };
+    }
+
+    function classifyTz(diffSec, tolSec = 120) {
+      const sign = diffSec >= 0 ? "+" : "-";
+      const signInt = diffSec >= 0 ? 1 : -1;
+      const absSec = Math.abs(diffSec);
+      for (const sp of [8, 12]) {
+        if (Math.abs(absSec - sp * 3600) <= tolSec) {
+          return { drift_tag: `${sign}${sp}h_timezone_drift`, is_timezone_drift: true, timezone_offset_hours: signInt * sp };
+        }
+      }
+      for (let h = 1; h <= 14; h++) {
+        if (h === 8 || h === 12) continue;
+        if (Math.abs(absSec - h * 3600) <= tolSec) {
+          return { drift_tag: `${sign}${h}h_timezone_drift`, is_timezone_drift: true, timezone_offset_hours: signInt * h };
+        }
+      }
+      return { drift_tag: "general_timestamp_drift", is_timezone_drift: false, timezone_offset_hours: null };
+    }
+
+    function runAudit(sourceList, backupList, opts) {
+      const previewRatio = (Number(opts.previewRatioPct) || 15) / 100;
+      const timeTol = Number(opts.timeToleranceSec) || 60;
+
+      // Pass 1-3 matching without double-claiming backup files
+      const bakByRel = new Map(), bakByName = new Map(), bakByHash = new Map();
+      backupList.forEach((r, idx) => {
+        const rk = r.relative_path.toLowerCase();
+        if (!bakByRel.has(rk)) bakByRel.set(rk, []);
+        bakByRel.get(rk).push(idx);
+        const nk = r.name.toLowerCase();
+        if (!bakByName.has(nk)) bakByName.set(nk, []);
+        bakByName.get(nk).push(idx);
+        if (r.hash_sha256) {
+          const hk = `${r.size}:${r.hash_sha256}`;
+          if (!bakByHash.has(hk)) bakByHash.set(hk, []);
+          bakByHash.get(hk).push(idx);
+        }
+      });
+
+      const claimed = new Set();
+      const matched = [];
+      const u1 = [];
+      for (const s of sourceList) {
+        const cands = (bakByRel.get(s.relative_path.toLowerCase()) || []).filter(i => !claimed.has(i));
+        if (cands.length) {
+          claimed.add(cands[0]);
+          matched.push({ src: s, bak: backupList[cands[0]], match_type: "relative_path" });
+        } else u1.push(s);
+      }
+      const u2 = [];
+      for (const s of u1) {
+        const cands = (bakByName.get(s.name.toLowerCase()) || []).filter(i => !claimed.has(i));
+        if (cands.length) {
+          cands.sort((a, b) => {
+            const ba = backupList[a], bb = backupList[b];
+            const ha = (s.hash_sha256 && ba.hash_sha256 === s.hash_sha256 && ba.size === s.size) ? 0 : 1;
+            const hb = (s.hash_sha256 && bb.hash_sha256 === s.hash_sha256 && bb.size === s.size) ? 0 : 1;
+            return ha !== hb ? ha - hb : Math.abs(ba.size - s.size) - Math.abs(bb.size - s.size);
+          });
+          claimed.add(cands[0]);
+          matched.push({ src: s, bak: backupList[cands[0]], match_type: "filename" });
+        } else u2.push(s);
+      }
+      const missingRecs = [];
+      for (const s of u2) {
+        if (s.hash_sha256) {
+          const cands = (bakByHash.get(`${s.size}:${s.hash_sha256}`) || []).filter(i => !claimed.has(i));
+          if (cands.length) {
+            claimed.add(cands[0]);
+            matched.push({ src: s, bak: backupList[cands[0]], match_type: "content_hash" });
+            continue;
+          }
+        }
+        missingRecs.push(s);
+      }
+
+      const missing_in_backup = missingRecs.map(r => ({
+        relative_path: r.relative_path,
+        media_kind: r.media_kind,
+        size: r.size,
+        mtime_utc: fmtUtc(r.mtime),
+        severity: "high"
+      }));
+
+      // Helper grouping
+      function groupStem(list) {
+        const byDS = new Map(), byS = new Map();
+        for (const r of list) {
+          const dsk = `${r.parent_dir.toLowerCase()}||${r.stem.toLowerCase()}`;
+          if (!byDS.has(dsk)) byDS.set(dsk, []);
+          byDS.get(dsk).push(r);
+          const sk = r.stem.toLowerCase();
+          if (!byS.has(sk)) byS.set(sk, []);
+          byS.get(sk).push(r);
+        }
+        return { byDS, byS };
+      }
+      const sGrp = groupStem(sourceList), bGrp = groupStem(backupList);
+
+      // Rule 2: broken_live_photo_pairs
+      const broken_live_photo_pairs = [];
+      const seenLive = new Set();
+      for (const [dsk, sFiles] of sGrp.byDS.entries()) {
+        const sStills = sFiles.filter(f => LIVE_STILL_EXTS.has(f.ext));
+        const sMovs = sFiles.filter(f => LIVE_VIDEO_EXTS.has(f.ext));
+        if (!sStills.length || !sMovs.length) continue;
+        const sk = sStills[0].stem.toLowerCase();
+        const bFiles = bGrp.byDS.get(dsk) || bGrp.byS.get(sk) || [];
+        const bStills = bFiles.filter(f => LIVE_STILL_EXTS.has(f.ext));
+        const bMovs = bFiles.filter(f => LIVE_VIDEO_EXTS.has(f.ext));
+        if (bMovs.length && !bStills.length) {
+          seenLive.add(dsk);
+          bMovs.forEach(bf => seenLive.add(`${bf.parent_dir.toLowerCase()}||${bf.stem.toLowerCase()}`));
+          broken_live_photo_pairs.push({
+            stem: sStills[0].stem, reason: "missing_still_in_backup", severity: "high",
+            source_files: sStills.concat(sMovs).map(f => f.relative_path),
+            backup_files: bMovs.map(f => f.relative_path),
+            missing_files: sStills.map(f => f.relative_path)
+          });
+        } else if (bStills.length && !bMovs.length) {
+          seenLive.add(dsk);
+          bStills.forEach(bf => seenLive.add(`${bf.parent_dir.toLowerCase()}||${bf.stem.toLowerCase()}`));
+          broken_live_photo_pairs.push({
+            stem: sStills[0].stem, reason: "missing_mov_in_backup", severity: "high",
+            source_files: sStills.concat(sMovs).map(f => f.relative_path),
+            backup_files: bStills.map(f => f.relative_path),
+            missing_files: sMovs.map(f => f.relative_path)
+          });
+        }
+      }
+      for (const [dsk, bFiles] of bGrp.byDS.entries()) {
+        if (seenLive.has(dsk)) continue;
+        const bStills = bFiles.filter(f => LIVE_STILL_EXTS.has(f.ext));
+        const bMovs = bFiles.filter(f => LIVE_VIDEO_EXTS.has(f.ext));
+        if (bMovs.length && !bStills.length) {
+          const sk = bMovs[0].stem.toLowerCase();
+          if ((bGrp.byS.get(sk) || []).some(f => LIVE_STILL_EXTS.has(f.ext))) continue;
+          const sRef = sGrp.byDS.get(dsk) || sGrp.byS.get(sk) || [];
+          const sStills = sRef.filter(f => LIVE_STILL_EXTS.has(f.ext));
+          const sMovs = sRef.filter(f => LIVE_VIDEO_EXTS.has(f.ext));
+          if (sStills.length) {
+            seenLive.add(dsk);
+            broken_live_photo_pairs.push({
+              stem: bMovs[0].stem, reason: "missing_still_in_backup", severity: "high",
+              source_files: sStills.concat(sMovs).map(f => f.relative_path),
+              backup_files: bMovs.map(f => f.relative_path),
+              missing_files: sStills.map(f => f.relative_path)
+            });
+          } else if (!sMovs.length) {
+            seenLive.add(dsk);
+            broken_live_photo_pairs.push({
+              stem: bMovs[0].stem, reason: "orphan_mov_in_backup", severity: "medium",
+              source_files: [], backup_files: bMovs.map(f => f.relative_path), missing_files: []
+            });
+          }
+        }
+      }
+
+      // Rule 3: orphan_raw_jpeg_pairs
+      const orphan_raw_jpeg_pairs = [];
+      const seenRaw = new Set();
+      for (const [dsk, sFiles] of sGrp.byDS.entries()) {
+        const sRaws = sFiles.filter(f => RAW_EXTS.has(f.ext));
+        const sJpgs = sFiles.filter(f => JPEG_EXTS.has(f.ext));
+        if (!sRaws.length || !sJpgs.length) continue;
+        const sk = sRaws[0].stem.toLowerCase();
+        const bFiles = bGrp.byDS.get(dsk) || bGrp.byS.get(sk) || [];
+        const bRaws = bFiles.filter(f => RAW_EXTS.has(f.ext));
+        const bJpgs = bFiles.filter(f => JPEG_EXTS.has(f.ext));
+        if (bJpgs.length && !bRaws.length) {
+          seenRaw.add(dsk);
+          bJpgs.forEach(bf => seenRaw.add(`${bf.parent_dir.toLowerCase()}||${bf.stem.toLowerCase()}`));
+          orphan_raw_jpeg_pairs.push({
+            stem: sRaws[0].stem, reason: "missing_raw_in_backup", severity: "high",
+            source_files: sRaws.concat(sJpgs).map(f => f.relative_path),
+            backup_files: bJpgs.map(f => f.relative_path),
+            missing_files: sRaws.map(f => f.relative_path)
+          });
+        } else if (bRaws.length && !bJpgs.length) {
+          seenRaw.add(dsk);
+          bRaws.forEach(bf => seenRaw.add(`${bf.parent_dir.toLowerCase()}||${bf.stem.toLowerCase()}`));
+          orphan_raw_jpeg_pairs.push({
+            stem: sRaws[0].stem, reason: "missing_jpeg_in_backup", severity: "medium",
+            source_files: sRaws.concat(sJpgs).map(f => f.relative_path),
+            backup_files: bRaws.map(f => f.relative_path),
+            missing_files: sJpgs.map(f => f.relative_path)
+          });
+        }
+      }
+      for (const [dsk, bFiles] of bGrp.byDS.entries()) {
+        if (seenRaw.has(dsk)) continue;
+        const bRaws = bFiles.filter(f => RAW_EXTS.has(f.ext));
+        const bJpgs = bFiles.filter(f => JPEG_EXTS.has(f.ext));
+        const sk = bFiles[0].stem.toLowerCase();
+        const sRef = sGrp.byDS.get(dsk) || sGrp.byS.get(sk) || [];
+        const sRaws = sRef.filter(f => RAW_EXTS.has(f.ext));
+        const sJpgs = sRef.filter(f => JPEG_EXTS.has(f.ext));
+        if (bJpgs.length && !bRaws.length && sRaws.length) {
+          seenRaw.add(dsk);
+          orphan_raw_jpeg_pairs.push({
+            stem: bJpgs[0].stem, reason: "missing_raw_in_backup", severity: "high",
+            source_files: sRaws.concat(sJpgs).map(f => f.relative_path),
+            backup_files: bJpgs.map(f => f.relative_path),
+            missing_files: sRaws.map(f => f.relative_path)
+          });
+        } else if (bRaws.length && !bJpgs.length && !sRaws.length) {
+          seenRaw.add(dsk);
+          orphan_raw_jpeg_pairs.push({
+            stem: bRaws[0].stem, reason: "orphan_raw_without_jpeg", severity: "low",
+            source_files: [], backup_files: bRaws.map(f => f.relative_path), missing_files: []
+          });
+        }
+      }
+
+      // Rule 4: preview_size_anomaly
+      const preview_size_anomaly = [];
+      const seenPrev = new Set();
+      for (const { src, bak } of matched) {
+        if (src.size < 100) continue;
+        const ratio = bak.size / src.size;
+        if (ratio < previewRatio) {
+          seenPrev.add(src.relative_path);
+          preview_size_anomaly.push({
+            source_path: src.relative_path,
+            backup_path: bak.relative_path,
+            source_size: src.size,
+            backup_size: bak.size,
+            ratio_pct: Number((ratio * 100).toFixed(2)),
+            reason: "backup_smaller_than_threshold",
+            severity: "high"
+          });
+        }
+      }
+      const unclaimedBakGrp = groupStem(backupList.filter((_, idx) => !claimed.has(idx)));
+      for (const src of missingRecs) {
+        if (seenPrev.has(src.relative_path) || src.size < 100) continue;
+        if (src.media_kind !== "photo" && src.media_kind !== "raw") continue;
+        const dsk = `${src.parent_dir.toLowerCase()}||${src.stem.toLowerCase()}`;
+        const cands = (unclaimedBakGrp.byDS.get(dsk) || unclaimedBakGrp.byS.get(src.stem.toLowerCase()) || []).filter(f => f.media_kind === "photo");
+        if (!cands.length) continue;
+        const bak = cands.reduce((a, b) => (b.size > a.size ? b : a));
+        const ratio = bak.size / src.size;
+        if (ratio < previewRatio) {
+          preview_size_anomaly.push({
+            source_path: src.relative_path,
+            backup_path: bak.relative_path,
+            source_size: src.size,
+            backup_size: bak.size,
+            ratio_pct: Number((ratio * 100).toFixed(2)),
+            reason: "converted_preview_smaller_than_threshold",
+            severity: "high"
+          });
+        }
+      }
+
+      // Rule 5: timestamp_drift
+      const timestamp_drift = [];
+      for (const { src, bak } of matched) {
+        const srcExif = src.exif_datetime ? parseEpoch(src.exif_datetime) : 0;
+        const bakExif = bak.exif_datetime ? parseEpoch(bak.exif_datetime) : 0;
+        let sTs = src.mtime, bTs = bak.mtime, tsSrc = "mtime";
+        if (srcExif > 0 && bakExif > 0) { sTs = srcExif; bTs = bakExif; tsSrc = "exif"; }
+        if (sTs <= 0 || bTs <= 0) continue;
+        const diff = bTs - sTs;
+        if (Math.abs(diff) <= timeTol) continue;
+        const tz = classifyTz(diff);
+        timestamp_drift.push({
+          source_path: src.relative_path,
+          backup_path: bak.relative_path,
+          timestamp_source: tsSrc,
+          source_time: fmtUtc(sTs),
+          backup_time: fmtUtc(bTs),
+          diff_seconds: Number(diff.toFixed(1)),
+          diff_human: fmtDuration(diff),
+          drift_tag: tz.drift_tag,
+          is_timezone_drift: tz.is_timezone_drift,
+          timezone_offset_hours: tz.timezone_offset_hours,
+          severity: tz.is_timezone_drift || Math.abs(diff) >= 3600 ? "high" : "medium"
+        });
+      }
+
+      // Rule 6: exact_duplicates
+      const targetList = backupList.length ? backupList : sourceList;
+      const dupScope = backupList.length ? "backup" : "source";
+      const dupMap = new Map();
+      for (const r of targetList) {
+        if (r.size <= 0) continue;
+        const key = r.hash_sha256 ? `h:${r.size}:${r.hash_sha256}` : `ns:${r.name.toLowerCase()}:${r.size}`;
+        if (!dupMap.has(key)) dupMap.set(key, []);
+        dupMap.get(key).push(r);
+      }
+      const exact_duplicates = [];
+      for (const [key, bucket] of dupMap.entries()) {
+        if (bucket.length < 2) continue;
+        bucket.sort((a, b) => a.mtime - b.mtime || a.relative_path.localeCompare(b.relative_path));
+        const reclaimable_bytes = (bucket.length - 1) * bucket[0].size;
+        exact_duplicates.push({
+          scope: dupScope,
+          match_basis: key.startsWith("h:") ? "sha256" : "name_and_size",
+          hash_sha256: bucket[0].hash_sha256,
+          file_size: bucket[0].size,
+          count: bucket.length,
+          reclaimable_bytes,
+          keep: bucket[0].relative_path,
+          duplicates: bucket.slice(1).map(x => x.relative_path)
+        });
+      }
+      exact_duplicates.sort((a, b) => b.reclaimable_bytes - a.reclaimable_bytes);
+
+      const missing_total_bytes = missing_in_backup.reduce((s, x) => s + x.size, 0);
+      const reclaimable_bytes = exact_duplicates.reduce((s, x) => s + x.reclaimable_bytes, 0);
+      const timezone_drift_count = timestamp_drift.filter(x => x.is_timezone_drift).length;
+      const total_issues = missing_in_backup.length + broken_live_photo_pairs.length + orphan_raw_jpeg_pairs.length +
+        preview_size_anomaly.length + timestamp_drift.length + exact_duplicates.length;
+
+      const penalty = missing_in_backup.length * 15 + broken_live_photo_pairs.length * 10 +
+        orphan_raw_jpeg_pairs.length * 8 + preview_size_anomaly.length * 12 +
+        timestamp_drift.length * 4 + exact_duplicates.length * 3;
+      const health_score = Math.max(0, 100 - Math.min(100, penalty));
+      const status = (missing_in_backup.length || broken_live_photo_pairs.length || preview_size_anomaly.length ||
+        orphan_raw_jpeg_pairs.some(x => x.reason === "missing_raw_in_backup")) ? "FAIL" : (total_issues > 0 ? "WARN" : "PASS");
+
+      return {
+        schema_version: "1.0.0",
+        tool: "PhotoAudit-VibeX-Local",
+        read_only: true,
+        generated_at: new Date().toISOString(),
+        source_label: srcLabel,
+        backup_label: bakLabel,
+        summary: {
+          source_file_count: sourceList.length,
+          backup_file_count: backupList.length,
+          missing_in_backup_count: missing_in_backup.length,
+          missing_total_bytes,
+          broken_live_photo_pairs_count: broken_live_photo_pairs.length,
+          orphan_raw_jpeg_pairs_count: orphan_raw_jpeg_pairs.length,
+          preview_size_anomaly_count: preview_size_anomaly.length,
+          timestamp_drift_count: timestamp_drift.length,
+          timezone_drift_count,
+          exact_duplicate_groups_count: exact_duplicates.length,
+          reclaimable_bytes,
+          total_issues,
+          health_score,
+          status
+        },
+        issues: {
+          missing_in_backup,
+          broken_live_photo_pairs,
+          orphan_raw_jpeg_pairs,
+          preview_size_anomaly,
+          timestamp_drift,
+          exact_duplicates
+        }
+      };
+    }
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function codeCell(text) {
+      const td = document.createElement("td");
+      td.appendChild(el("code", "", text));
+      return td;
+    }
+
+    function pillCell(text, tone) {
+      const td = document.createElement("td");
+      td.appendChild(el("span", tone ? `pill ${tone}` : "pill", text));
+      return td;
+    }
+
+    function renderActiveTable() {
+      const wrap = $("table-container");
+      wrap.replaceChildren();
+      const t = I18N[lang];
+      if (!lastReport) {
+        wrap.appendChild(el("div", "empty-msg", t.emptyInit));
+        return;
+      }
+      const q = ($("search-box").value || "").trim().toLowerCase();
+      const list = (lastReport.issues[activeTab] || []).filter(item => !q || JSON.stringify(item).toLowerCase().includes(q));
+      if (!list.length) {
+        wrap.appendChild(el("div", "empty-msg", t.emptyClean));
+        return;
+      }
+
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      const tbody = document.createElement("tbody");
+
+      const colsMap = {
+        missing_in_backup: ["Relative Path", "Kind", "Size", "Modified (UTC)"],
+        broken_live_photo_pairs: ["Stem", "Reason", "Source Files", "Backup Files", "Missing"],
+        orphan_raw_jpeg_pairs: ["Stem", "Reason", "Source Files", "Backup Files", "Missing"],
+        preview_size_anomaly: ["Source Path", "Backup Path", "Source Size", "Backup Size", "Ratio"],
+        timestamp_drift: ["File", "Basis", "Source Time", "Backup Time", "Delta", "Tag"],
+        exact_duplicates: ["Keep", "Copies", "File Size", "Reclaimable", "Duplicate Copies"]
+      };
+      for (const h of colsMap[activeTab]) {
+        htr.appendChild(el("th", "", h));
+      }
+      thead.appendChild(htr);
+
+      for (const item of list) {
+        const tr = document.createElement("tr");
+        if (activeTab === "missing_in_backup") {
+          tr.appendChild(codeCell(item.relative_path));
+          tr.appendChild(pillCell(item.media_kind));
+          tr.appendChild(el("td", "", fmtBytes(item.size)));
+          tr.appendChild(el("td", "", item.mtime_utc));
+        } else if (activeTab === "broken_live_photo_pairs" || activeTab === "orphan_raw_jpeg_pairs") {
+          tr.appendChild(codeCell(item.stem));
+          tr.appendChild(pillCell(item.reason, item.severity === "high" ? "red" : "amber"));
+          tr.appendChild(codeCell((item.source_files || []).join(", ")));
+          tr.appendChild(codeCell((item.backup_files || []).join(", ")));
+          tr.appendChild(codeCell((item.missing_files || []).join(", ")));
+        } else if (activeTab === "preview_size_anomaly") {
+          tr.appendChild(codeCell(item.source_path));
+          tr.appendChild(codeCell(item.backup_path));
+          tr.appendChild(el("td", "", fmtBytes(item.source_size)));
+          tr.appendChild(el("td", "", fmtBytes(item.backup_size)));
+          tr.appendChild(pillCell(`${item.ratio_pct}%`, "red"));
+        } else if (activeTab === "timestamp_drift") {
+          tr.appendChild(codeCell(item.source_path));
+          tr.appendChild(pillCell(item.timestamp_source));
+          tr.appendChild(el("td", "", item.source_time));
+          tr.appendChild(el("td", "", item.backup_time));
+          tr.appendChild(codeCell(item.diff_human));
+          tr.appendChild(pillCell(item.drift_tag, item.is_timezone_drift ? "red" : "amber"));
+        } else if (activeTab === "exact_duplicates") {
+          tr.appendChild(codeCell(item.keep));
+          tr.appendChild(el("td", "", item.count));
+          tr.appendChild(el("td", "", fmtBytes(item.file_size)));
+          tr.appendChild(pillCell(fmtBytes(item.reclaimable_bytes)));
+          tr.appendChild(codeCell((item.duplicates || []).join(", ")));
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(thead);
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+    }
+
+    function updateSummaryUi() {
+      const t = I18N[lang];
+      if (!lastReport) return;
+      const s = lastReport.summary;
+      const badge = $("st-badge");
+      badge.textContent = s.status;
+      badge.className = "status-pill " + (s.status === "PASS" ? "st-pass" : (s.status === "WARN" ? "st-warn" : "st-fail"));
+      $("st-score").textContent = `${t.scoreLbl}: ${s.health_score}/100`;
+      $("st-overview").textContent = `Source: ${s.source_file_count} files | Backup: ${s.backup_file_count} files | Total issues: ${s.total_issues}`;
+
+      $("kv-missing").textContent = s.missing_in_backup_count;
+      $("ks-missing").textContent = fmtBytes(s.missing_total_bytes);
+      $("kpi-missing").className = "kpi " + (s.missing_in_backup_count ? "danger" : "ok");
+
+      $("kv-live").textContent = s.broken_live_photo_pairs_count;
+      $("kpi-live").className = "kpi " + (s.broken_live_photo_pairs_count ? "danger" : "ok");
+
+      $("kv-raw").textContent = s.orphan_raw_jpeg_pairs_count;
+      $("kpi-raw").className = "kpi " + (s.orphan_raw_jpeg_pairs_count ? "warn" : "ok");
+
+      $("kv-preview").textContent = s.preview_size_anomaly_count;
+      $("kpi-preview").className = "kpi " + (s.preview_size_anomaly_count ? "danger" : "ok");
+
+      $("kv-drift").textContent = s.timestamp_drift_count;
+      $("ks-drift").textContent = `${t.tzSub}: ${s.timezone_drift_count}`;
+      $("kpi-drift").className = "kpi " + (s.timestamp_drift_count ? "warn" : "ok");
+
+      $("kv-dup").textContent = fmtBytes(s.reclaimable_bytes);
+      $("ks-dup").textContent = `${s.exact_duplicate_groups_count} ${t.dupSub}`;
+
+      $("tab-missing").textContent = `${t.tabMissing} (${s.missing_in_backup_count})`;
+      $("tab-live").textContent = `${t.tabLive} (${s.broken_live_photo_pairs_count})`;
+      $("tab-raw").textContent = `${t.tabRaw} (${s.orphan_raw_jpeg_pairs_count})`;
+      $("tab-preview").textContent = `${t.tabPreview} (${s.preview_size_anomaly_count})`;
+      $("tab-drift").textContent = `${t.tabDrift} (${s.timestamp_drift_count})`;
+      $("tab-dup").textContent = `${t.tabDup} (${s.exact_duplicate_groups_count})`;
+
+      $("btn-dl-csv").disabled = false;
+      $("btn-dl-md").disabled = false;
+      $("btn-dl-json").disabled = false;
+    }
+
+    function applyLang() {
+      const t = I18N[lang];
+      $("t-title").textContent = t.title;
+      $("t-sub").textContent = t.sub;
+      $("t-ro-badge").textContent = t.roBadge;
+      $("btn-demo").textContent = t.demo;
+      $("btn-run").textContent = t.run;
+      $("btn-clear").textContent = t.clear;
+      $("t-ratio-lbl").textContent = t.ratioLbl;
+      $("t-tol-lbl").textContent = t.tolLbl;
+      $("t-hash-lbl").textContent = t.hashLbl;
+      $("t-src-title").textContent = t.srcTitle;
+      $("t-bak-title").textContent = t.bakTitle;
+      $("t-pick-src-dir").textContent = t.pickSrcDir;
+      $("t-pick-bak-dir").textContent = t.pickBakDir;
+      $("t-pick-src-mf").textContent = t.pickMf;
+      $("t-pick-bak-mf").textContent = t.pickMf;
+      $("btn-dl-csv").textContent = t.dlCsv;
+      $("btn-dl-md").textContent = t.dlMd;
+      $("btn-dl-json").textContent = t.dlJson;
+      $("kl-missing").textContent = t.kMissing;
+      $("kl-live").textContent = t.kLive;
+      $("kl-raw").textContent = t.kRaw;
+      $("kl-preview").textContent = t.kPreview;
+      $("kl-drift").textContent = t.kDrift;
+      $("kl-dup").textContent = t.kDup;
+      $("t-cta-title").textContent = t.ctaTitle;
+      $("t-cta-desc").textContent = t.ctaDesc;
+      if (lastReport) {
+        updateSummaryUi();
+      } else {
+        $("tab-missing").textContent = `${t.tabMissing} (0)`;
+        $("tab-live").textContent = `${t.tabLive} (0)`;
+        $("tab-raw").textContent = `${t.tabRaw} (0)`;
+        $("tab-preview").textContent = `${t.tabPreview} (0)`;
+        $("tab-drift").textContent = `${t.tabDrift} (0)`;
+        $("tab-dup").textContent = `${t.tabDup} (0)`;
+      }
+      renderActiveTable();
+    }
+
+    function executeAudit() {
+      try {
+        if ($("src-paste").value.trim()) {
+          srcRecords = parseManifestText($("src-paste").value);
+          srcLabel = "pasted_source_manifest";
+        }
+        if ($("bak-paste").value.trim()) {
+          bakRecords = parseManifestText($("bak-paste").value);
+          bakLabel = "pasted_backup_manifest";
+        }
+      } catch (err) {
+        $("progress-msg").textContent = `Manifest parse error: ${err.message}`;
+        return;
+      }
+      $("src-count").textContent = `${srcRecords.length} files`;
+      $("bak-count").textContent = `${bakRecords.length} files`;
+      lastReport = runAudit(srcRecords, bakRecords, {
+        previewRatioPct: $("opt-ratio").value,
+        timeToleranceSec: $("opt-tol").value
+      });
+      updateSummaryUi();
+      renderActiveTable();
+      $("progress-msg").textContent = `100% 本地只读校验完成 (${lastReport.summary.status}) · 零文件上传。`;
+    }
+
+    function csvEscape(v) {
+      const s = String(v ?? "");
+      return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+
+    function buildMissingCsv(rep) {
+      const rows = [["category","severity","relative_path","size_bytes","backup_path","detail"]];
+      for (const i of rep.issues.missing_in_backup) {
+        rows.push(["missing_in_backup", i.severity, i.relative_path, i.size, "", "Missing in backup"]);
+      }
+      for (const i of rep.issues.broken_live_photo_pairs) {
+        const targets = i.missing_files.length ? i.missing_files : i.backup_files;
+        for (const p of targets) rows.push(["broken_live_photo_pairs", i.severity, p, "", i.backup_files.join("; "), i.reason]);
+      }
+      for (const i of rep.issues.orphan_raw_jpeg_pairs) {
+        const targets = i.missing_files.length ? i.missing_files : i.backup_files;
+        for (const p of targets) rows.push(["orphan_raw_jpeg_pairs", i.severity, p, "", i.backup_files.join("; "), i.reason]);
+      }
+      for (const i of rep.issues.preview_size_anomaly) {
+        rows.push(["preview_size_anomaly", i.severity, i.source_path, i.source_size, i.backup_path, `Backup is ${i.ratio_pct}% of source`]);
+      }
+      return rows.map(r => r.map(csvEscape).join(",")).join("\n") + "\n";
+    }
+
+    function buildMarkdown(rep) {
+      const s = rep.summary;
+      const lines = [
+        "# PhotoAudit · 相册 / NAS 备份防漏校验报告",
+        "",
+        `- **Status**: \`${s.status}\` | **Health Score**: \`${s.health_score}/100\` | **Mode**: \`100% Read-Only Local\``,
+        `- **Source**: \`${rep.source_label}\` (${s.source_file_count} files)`,
+        `- **Backup**: \`${rep.backup_label}\` (${s.backup_file_count} files)`,
+        "",
+        "| Rule | Count | Key Metric |",
+        "| :--- | ---: | :--- |",
+        `| missing_in_backup | ${s.missing_in_backup_count} | ${fmtBytes(s.missing_total_bytes)} |`,
+        `| broken_live_photo_pairs | ${s.broken_live_photo_pairs_count} | HEIC/JPG ↔ MOV |`,
+        `| orphan_raw_jpeg_pairs | ${s.orphan_raw_jpeg_pairs_count} | RAW ↔ JPEG |`,
+        `| preview_size_anomaly | ${s.preview_size_anomaly_count} | Backup < ${$("opt-ratio").value}% source |`,
+        `| timestamp_drift | ${s.timestamp_drift_count} | Timezone drift: ${s.timezone_drift_count} |`,
+        `| exact_duplicates | ${s.exact_duplicate_groups_count} | Reclaimable: ${fmtBytes(s.reclaimable_bytes)} |`,
+        ""
+      ];
+      if (rep.issues.missing_in_backup.length) {
+        lines.push("## Missing in Backup");
+        rep.issues.missing_in_backup.forEach(i => lines.push(`- \`${i.relative_path}\` (${fmtBytes(i.size)})`));
+        lines.push("");
+      }
+      if (rep.issues.broken_live_photo_pairs.length) {
+        lines.push("## Broken Live Photo Pairs");
+        rep.issues.broken_live_photo_pairs.forEach(i => lines.push(`- \`${i.stem}\`: \`${i.reason}\` (missing: ${i.missing_files.join(", ") || "still"})`));
+        lines.push("");
+      }
+      if (rep.issues.orphan_raw_jpeg_pairs.length) {
+        lines.push("## Orphan RAW/JPEG Pairs");
+        rep.issues.orphan_raw_jpeg_pairs.forEach(i => lines.push(`- \`${i.stem}\`: \`${i.reason}\` (missing: ${i.missing_files.join(", ") || "pair"})`));
+        lines.push("");
+      }
+      if (rep.issues.preview_size_anomaly.length) {
+        lines.push("## Preview Size Anomaly");
+        rep.issues.preview_size_anomaly.forEach(i => lines.push(`- \`${i.source_path}\` (${fmtBytes(i.source_size)}) -> \`${i.backup_path}\` (${fmtBytes(i.backup_size)}, **${i.ratio_pct}%**)`));
+        lines.push("");
+      }
+      if (rep.issues.timestamp_drift.length) {
+        lines.push("## Timestamp Drift");
+        rep.issues.timestamp_drift.forEach(i => lines.push(`- \`${i.source_path}\`: \`${i.diff_human}\` (\`${i.drift_tag}\`)`));
+        lines.push("");
+      }
+      if (rep.issues.exact_duplicates.length) {
+        lines.push("## Exact Duplicates");
+        rep.issues.exact_duplicates.forEach(i => lines.push(`- Keep \`${i.keep}\` (${i.count} copies, reclaim **${fmtBytes(i.reclaimable_bytes)}**): ${i.duplicates.join(", ")}`));
+        lines.push("");
+      }
+      return lines.join("\n");
+    }
+
+    function downloadText(filename, content, mime) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    $("src-dir").addEventListener("change", async (e) => {
+      $("progress-msg").textContent = "正在只读扫描源目录…";
+      const res = await readFolderFiles(e.target.files, $("opt-hash").checked);
+      srcRecords = res.records; srcLabel = res.label; $("src-paste").value = "";
+      $("src-count").textContent = `${srcRecords.length} files`;
+      $("progress-msg").textContent = `已加载源目录 ${srcLabel} (${srcRecords.length} 个文件，零上传)。`;
+    });
+
+    $("bak-dir").addEventListener("change", async (e) => {
+      $("progress-msg").textContent = "正在只读扫描备份/NAS目录…";
+      const res = await readFolderFiles(e.target.files, $("opt-hash").checked);
+      bakRecords = res.records; bakLabel = res.label; $("bak-paste").value = "";
+      $("bak-count").textContent = `${bakRecords.length} files`;
+      $("progress-msg").textContent = `已加载备份目录 ${bakLabel} (${bakRecords.length} 个文件，零上传)。`;
+    });
+
+    $("src-mf").addEventListener("change", async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      $("src-paste").value = await f.text();
+      srcLabel = f.name;
+      executeAudit();
+    });
+
+    $("bak-mf").addEventListener("change", async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      $("bak-paste").value = await f.text();
+      bakLabel = f.name;
+      executeAudit();
+    });
+
+    $("btn-run").addEventListener("click", executeAudit);
+    $("btn-clear").addEventListener("click", () => {
+      srcRecords = []; bakRecords = []; lastReport = null;
+      $("src-paste").value = ""; $("bak-paste").value = "";
+      $("src-count").textContent = "0 files"; $("bak-count").textContent = "0 files";
+      $("btn-dl-csv").disabled = true; $("btn-dl-md").disabled = true; $("btn-dl-json").disabled = true;
+      applyLang();
+    });
+
+    $("btn-demo").addEventListener("click", () => {
+      const base = 1754035200; // 2025-08-01 08:00:00 UTC
+      const demoSrc = [
+        "relative_path,size,mtime,hash_sha256",
+        `DCIM/IMG_1000.HEIC,3840000,${base},aaa1000`,
+        `DCIM/IMG_1001_MISSING.HEIC,4250000,${base},aaa1001`,
+        `DCIM/IMG_2001.HEIC,3600000,${base},aaa2001h`,
+        `DCIM/IMG_2001.MOV,4100000,${base},aaa2001m`,
+        `DCIM/IMG_2002.HEIC,3500000,${base},aaa2002h`,
+        `DCIM/IMG_2002.MOV,3900000,${base},aaa2002m`,
+        `SonyA7/DSC0881.ARW,48500000,${base},raw881`,
+        `SonyA7/DSC0881.JPG,6400000,${base},jpg881`,
+        `DCIM/IMG_3001_PREVIEW.JPG,5200000,${base},prev3001`,
+        `DCIM/IMG_4001_TZ8H.JPG,4100000,${base},tz4001`,
+        `DCIM/IMG_4002_TZ12H.JPG,3900000,${base},tz4002`,
+        `DCIM/IMG_5001_DUP.JPG,8200000,${base},dup5001`
+      ].join("\n");
+      const demoBak = [
+        "relative_path,size,mtime,hash_sha256",
+        `2025/08/IMG_1000.HEIC,3840000,${base},aaa1000`,
+        `2025/08/IMG_2001.MOV,4100000,${base},aaa2001m`,
+        `2025/08/IMG_2002.HEIC,3500000,${base},aaa2002h`,
+        `2025/08/DSC0881.JPG,6400000,${base},jpg881`,
+        `2025/08/IMG_3001_PREVIEW.JPG,145000,${base},thumb3001`,
+        `2025/08/IMG_4001_TZ8H.JPG,4100000,${base + 28800},tz4001`,
+        `2025/08/IMG_4002_TZ12H.JPG,3900000,${base - 43200},tz4002`,
+        `2025/08/IMG_5001_DUP.JPG,8200000,${base},dup5001`,
+        `2025/08/IMG_5001_DUP_copy1.JPG,8200000,${base + 10},dup5001`,
+        `2025/08/IMG_5001_DUP_copy2.JPG,8200000,${base + 20},dup5001`
+      ].join("\n");
+      $("src-paste").value = demoSrc;
+      $("bak-paste").value = demoBak;
+      executeAudit();
+    });
+
+    $("rule-tabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-tab]");
+      if (!btn) return;
+      activeTab = btn.dataset.tab;
+      $("rule-tabs").querySelectorAll("button").forEach(b => b.classList.toggle("active", b === btn));
+      renderActiveTable();
+    });
+
+    $("search-box").addEventListener("input", renderActiveTable);
+    $("btn-lang").addEventListener("click", () => { lang = lang === "zh" ? "en" : "zh"; applyLang(); });
+    $("btn-dl-csv").addEventListener("click", () => lastReport && downloadText("photo_audit_missing.csv", buildMissingCsv(lastReport), "text/csv;charset=utf-8"));
+    $("btn-dl-md").addEventListener("click", () => lastReport && downloadText("photo_audit_report.md", buildMarkdown(lastReport), "text/markdown;charset=utf-8"));
+    $("btn-dl-json").addEventListener("click", () => lastReport && downloadText("photo_audit_report.json", JSON.stringify(lastReport, null, 2), "application/json;charset=utf-8"));
+
+    applyLang();
+  </script>
+</body>
+</html>
