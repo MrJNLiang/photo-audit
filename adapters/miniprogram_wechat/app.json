@@ -1,0 +1,11 @@
+{
+  "pages": ["pages/index/index"],
+  "window": {
+    "navigationBarTitleText": "PhotoAudit 换机防漏核对",
+    "navigationBarBackgroundColor": "#0b1119",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#0b1119"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

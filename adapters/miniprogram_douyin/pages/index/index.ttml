@@ -1,0 +1,38 @@
+<view class="container">
+  <view class="header">
+    <text class="title">PhotoAudit · 相册/NAS 换机防漏自检</text>
+    <text class="sub">100% 本地只读核对 · 换机避坑清单 + 源/备清单差异体检</text>
+  </view>
+
+  <view class="card">
+    <text class="sec-title">一、换机/NAS 备份防坑自检 ({{checkedCount}}/{{checklist.length}})</text>
+    <view class="check-item" tt:for="{{checklist}}" tt:key="id" data-id="{{item.id}}" bindtap="onToggleCheck">
+      <text class="check-box {{item.done ? 'done' : ''}}">{{item.done ? '✓' : '○'}}</text>
+      <view class="check-body">
+        <text class="check-label {{item.done ? 'done-text' : ''}}">{{item.title}}</text>
+        <text class="check-desc">{{item.desc}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <text class="sec-title">二、源/备清单快速对比 (文件名,大小字节,时间戳)</text>
+    <textarea class="editor" placeholder="源清单，每行: IMG_1001.HEIC,3600000,1754035200" value="{{sourceText}}" bindinput="onSourceInput" maxlength="20000" />
+    <textarea class="editor" placeholder="备份清单，每行: IMG_1001.MOV,4100000,1754064000" value="{{backupText}}" bindinput="onBackupInput" maxlength="20000" />
+    <view class="actions">
+      <button class="btn primary" bindtap="onCompare">开始防漏核对</button>
+      <button class="btn" bindtap="onDemo">载入示例</button>
+      <button class="btn" bindtap="onCopy">复制报告</button>
+    </view>
+    <view class="stats">
+      <text>缺失: {{missingCount}}</text>
+      <text>残缺Live: {{liveCount}}</text>
+      <text>孤立RAW: {{rawCount}}</text>
+      <text>缩略/时偏: {{anomCount}}</text>
+    </view>
+    <textarea class="editor output" value="{{reportText}}" disabled="true" maxlength="30000" />
+  </view>
+
+  <!-- 抖音小程序流量主接入占位：开通流量主后接入 Banner / 激励视频广告位 -->
+  <!-- <ad unit-id="YOUR_DOUYIN_BANNER_AD_UNIT_ID"></ad> -->
+</view>

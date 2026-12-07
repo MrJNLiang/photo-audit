@@ -1,0 +1,22 @@
+{
+  "id": "photo-audit-backup-verifier",
+  "name": "PhotoAudit 相册/NAS备份防漏只读校验",
+  "version": "1.0.0",
+  "type": "skill",
+  "license": "MIT",
+  "pricing": {
+    "model": "freemium",
+    "price_cny": 0,
+    "pro_early_bird_cny": 3.9,
+    "cold_start_note": "冷启动免费体验核心只读校验，早鸟 ¥3.9 解锁完整交互式 HTML 审计报告与无限批量核对"
+  },
+  "entry": "run_photo_audit.py",
+  "readme": "SKILL.md",
+  "categories": ["personal-utilities", "photography", "nas-backup"],
+  "runtime": "python3",
+  "requirements": [],
+  "optional_requirements": ["Pillow"],
+  "permissions": {
+    "filesystem": "read-only-scan"
+  }
+}

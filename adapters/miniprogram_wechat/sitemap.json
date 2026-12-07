@@ -1,0 +1,4 @@
+{
+  "desc": "PhotoAudit WeChat Mini Program (工具类目 · 相册换机避坑自检与清单比对)",
+  "rules": [{ "action": "allow", "page": "*" }]
+}
