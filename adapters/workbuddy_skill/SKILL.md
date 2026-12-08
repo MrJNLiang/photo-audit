@@ -1,11 +1,19 @@
 ---
 name: photo-audit-backup-verifier
-description: >-
-  100% 只读相册与 NAS 备份防漏校验技能（绝不修改或删除任何原片）。一键对比本地相册/外接硬盘/NAS 目录（或 CSV/JSON 清单），精准检出缺失原片、孤立 Live Photo（HEIC/JPG 缺 MOV 或 MOV 缺 HEIC）、孤立 RAW/JPEG、缩略图顶替原片（<15% 源图）、时间戳/±8h±12h 时区漂移及精确重复文件组与可释放空间。
+display_name: "PhotoAudit 相册与 NAS 备份防漏校验"
+display_name_en: "PhotoAudit Read-Only Photo & NAS Backup Verifier"
+description: "100% 只读相册与 NAS 备份防漏校验技能（绝不修改或删除原片），检出漏传原片、断对 Live Photo、孤儿 RAW、缩水预览图、时区漂移与 SHA-256 重复文件。"
+description_zh: "面向换机与 iCloud/Immich/群晖/飞牛 NAS 备份用户的 100% 只读校验技能。绝不修改或删除任何照片，精准检出缺失原片、HEIC+MOV 实况断对、孤儿 RAW/JPEG、小于 15% 缩水预览图、±8h 时区漂移及重复文件可省空间，输出 HTML/Markdown/CSV/JSON 报告。"
+description_en: "100% read-only offline photo library and NAS backup integrity auditor (never modifies or deletes originals). Detects missing backups, broken Apple Live Photo (HEIC+MOV) pairs, orphan RAW/JPEG files, <15% preview copies, +-8h timezone drifts, and exact SHA-256 duplicates."
 version: 1.0.0
-author: AlphaRadar
+author: "Liang Studio"
 license: MIT
-pricing: free_starter_3_9_cny_pro
+examples_zh:
+  - "只读对比我的相机原片目录和飞牛 NAS 备份目录，找出漏传原片和断对的 Live Photo 并生成 HTML 报告"
+  - "扫描这两个相册文件夹里的精确重复照片，统计可释放多少 GB 空间并导出待补传 CSV"
+examples_en:
+  - "Audit my CameraRoll folder against my NAS backup in read-only mode and flag missing files or broken Live Photo pairs"
+  - "Find exact SHA-256 duplicate photos and <15% compressed preview copies, and generate an interactive HTML report"
 tags:
   - photo-backup
   - nas
